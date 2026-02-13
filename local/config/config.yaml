@@ -1,0 +1,13 @@
+remote:
+  host: "http://localhost:8000"
+  api_key: "your-api-key"
+  api_secret: "your-api-secret"
+
+database:
+  path: "data/trading.db"
+
+log:
+  level: "INFO"
+  path: "data/logs/"
+
+poll_interval: 1

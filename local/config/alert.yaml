@@ -1,0 +1,18 @@
+alerts:
+  - name: api_disconnect
+    level: critical
+    message: "QMT API连接断开"
+
+  - name: position_limit
+    level: warning
+    message: "单标的仓位超限"
+
+  - name: daily_loss
+    level: critical
+    message: "当日亏损超过限制"
+
+  - name: order_failed
+    level: warning
+    message: "连续下单失败"
+
+webhook_url: ""
