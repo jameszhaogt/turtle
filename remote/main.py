@@ -11,5 +11,5 @@ if __name__ == "__main__":
         "remote.api.server:app",
         host=config["server"]["host"],
         port=config["server"]["port"],
-        reload=True
+        reload=False
     )

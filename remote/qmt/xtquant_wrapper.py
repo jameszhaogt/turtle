@@ -47,20 +47,21 @@ class XtQuantWrapper:
         if not self._connected:
             return None
         try:
-            quote = self.xt_quote.get_full_tick([symbol])
-            if quote and symbol in quote:
-                tick = quote[symbol]
+            symbol_with_market = self._add_market_suffix(symbol)
+            quote = self.xt_quote.get_full_tick([symbol_with_market])
+            if quote and symbol_with_market in quote:
+                tick = quote[symbol_with_market]
                 return {
                     "symbol": symbol,
-                    "price": tick.lastPrice,
-                    "open": tick.open,
-                    "high": tick.high,
-                    "low": tick.low,
-                    "volume": tick.volume,
-                    "amount": tick.amount,
-                    "bid_prices": [tick.bidPrice[i] for i in range(5)],
-                    "ask_prices": [tick.askPrice[i] for i in range(5)],
-                    "timestamp": int(tick.datetime / 1000),
+                    "price": tick.get("lastPrice", 0),
+                    "open": tick.get("open", 0),
+                    "high": tick.get("high", 0),
+                    "low": tick.get("low", 0),
+                    "volume": tick.get("volume", 0),
+                    "amount": tick.get("amount", 0),
+                    "bid_prices": tick.get("bidPrice", []),
+                    "ask_prices": tick.get("askPrice", []),
+                    "timestamp": tick.get("time", 0) // 1000,
                 }
         except Exception as e:
             logger.error(f"获取行情失败 {symbol}: {e}")
@@ -71,19 +72,21 @@ class XtQuantWrapper:
             return {}
         result = {}
         try:
-            quotes = self.xt_quote.get_full_tick(symbols)
-            for symbol, tick in (quotes or {}).items():
-                result[symbol] = {
-                    "symbol": symbol,
-                    "price": tick.lastPrice,
-                    "open": tick.open,
-                    "high": tick.high,
-                    "low": tick.low,
-                    "volume": tick.volume,
-                    "amount": tick.amount,
-                    "bid_prices": [tick.bidPrice[i] for i in range(5)],
-                    "ask_prices": [tick.askPrice[i] for i in range(5)],
-                    "timestamp": int(tick.datetime / 1000),
+            symbols_with_market = [self._add_market_suffix(s) for s in symbols]
+            quotes = self.xt_quote.get_full_tick(symbols_with_market)
+            for symbol_with_market, tick in (quotes or {}).items():
+                original_symbol = symbol_with_market.split(".")[0]
+                result[original_symbol] = {
+                    "symbol": original_symbol,
+                    "price": tick.get("lastPrice", 0),
+                    "open": tick.get("open", 0),
+                    "high": tick.get("high", 0),
+                    "low": tick.get("low", 0),
+                    "volume": tick.get("volume", 0),
+                    "amount": tick.get("amount", 0),
+                    "bid_prices": tick.get("bidPrice", []),
+                    "ask_prices": tick.get("askPrice", []),
+                    "timestamp": tick.get("time", 0) // 1000,
                 }
         except Exception as e:
             logger.error(f"批量获取行情失败: {e}")
@@ -241,3 +244,14 @@ class XtQuantWrapper:
             xtconstant.ORDER_REJECTED: "rejected",
         }
         return status_map.get(status, "unknown")
+    
+    def _add_market_suffix(self, symbol: str) -> str:
+        if "." in symbol:
+            return symbol
+        
+        if symbol.startswith(("6", "9")):
+            return f"{symbol}.SH"
+        elif symbol.startswith(("0", "3", "8")):
+            return f"{symbol}.SZ"
+        else:
+            return symbol
