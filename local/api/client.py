@@ -61,13 +61,13 @@ class APIClient:
             return {"code": -1, "message": str(e)}
     
     async def get_quote(self, symbol: str) -> Optional[Dict[str, Any]]:
-        result = await self._request("GET", f"/api/market/quote/{symbol}")
+        result = await self._request("GET", f"/market/quote/{symbol}")
         return result.get("data") if result.get("code") == 0 else None
     
     async def get_quotes(self, symbols: List[str]) -> Dict[str, Dict[str, Any]]:
         result = await self._request(
             "GET", 
-            "/api/market/quotes",
+            "/market/quotes",
             params={"symbols": ",".join(symbols)}
         )
         return result.get("data", {})
@@ -80,7 +80,7 @@ class APIClient:
     ) -> List[Dict[str, Any]]:
         result = await self._request(
             "GET",
-            f"/api/market/kline/{symbol}",
+            f"/market/kline/{symbol}",
             params={"period": period, "count": count}
         )
         return result.get("data", [])
@@ -93,7 +93,7 @@ class APIClient:
         volume: int,
         order_type: str = "limit"
     ) -> Optional[str]:
-        result = await self._request("POST", "/api/trade/order", data={
+        result = await self._request("POST", "/trade/order", data={
             "symbol": symbol,
             "direction": direction,
             "price": price,
@@ -105,23 +105,23 @@ class APIClient:
         return None
     
     async def cancel_order(self, order_id: str) -> bool:
-        result = await self._request("POST", f"/api/trade/cancel/{order_id}")
+        result = await self._request("POST", f"/trade/cancel/{order_id}")
         return result.get("code") == 0
     
     async def get_orders(self) -> List[Dict[str, Any]]:
-        result = await self._request("GET", "/api/trade/orders")
+        result = await self._request("GET", "/trade/orders")
         return result.get("data", [])
     
     async def get_account(self) -> Optional[Dict[str, Any]]:
-        result = await self._request("GET", "/api/account/info")
+        result = await self._request("GET", "/account/info")
         return result.get("data") if result.get("code") == 0 else None
     
     async def get_positions(self) -> List[Dict[str, Any]]:
-        result = await self._request("GET", "/api/account/positions")
+        result = await self._request("GET", "/account/positions")
         return result.get("data", [])
     
     async def get_balance(self) -> Optional[Dict[str, Any]]:
-        result = await self._request("GET", "/api/account/balance")
+        result = await self._request("GET", "/account/balance")
         return result.get("data") if result.get("code") == 0 else None
     
     async def health_check(self) -> bool:
