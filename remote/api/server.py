@@ -111,7 +111,7 @@ if __name__ == "__main__":
     import uvicorn
     config = load_config("remote/config/server.yaml")
     uvicorn.run(
-        "server:app",
+        "remote.api.server:app",
         host=config["server"]["host"],
         port=config["server"]["port"],
         reload=True
