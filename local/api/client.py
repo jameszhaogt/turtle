@@ -55,6 +55,7 @@ class APIClient:
                 raise ValueError(f"不支持的方法: {method}")
             
             response.raise_for_status()
+            logger.info(f"API请求成功: {method} {url} {response.status_code} {response.json()}")
             return response.json()
         except httpx.HTTPError as e:
             logger.error(f"API请求失败: {e}")
