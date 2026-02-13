@@ -1,4 +1,0 @@
-# 项目依赖
-xtquant
-numpy
-pandas
