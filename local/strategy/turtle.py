@@ -44,9 +44,9 @@ class TurtleStrategy:
         self.entry_conditions.add(BreakoutHighCondition(self.config.entry_period))
         self.entry_conditions.add(NotLimitUpCondition())
         
-        self.exit_conditions.add(BreakoutLowCondition(self.config.exit_period))
+        self.exit_conditions.add(BreakoutLowCondition(self.config.exit_period))  //止盈
         
-        self.stop_conditions.add(NStopLossCondition(self.config.stop_multiplier))
+        self.stop_conditions.add(NStopLossCondition(self.config.stop_multiplier)) //止损
         
         self.position_conditions.add(MaxUnitsCondition(self.config.max_units))
     

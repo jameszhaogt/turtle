@@ -93,7 +93,7 @@ class Engine:
             except Exception as e:
                 logger.error(f"策略循环异常: {e}")
                 self.alert_service.alert_warning("策略异常", str(e))
-                await asyncio.sleep(5)
+                await asyncio.sleep(20)
     
     async def stop(self):
         self.running = False

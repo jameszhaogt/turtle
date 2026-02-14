@@ -1,11 +1,4 @@
 symbols:
-  - code: "000001.SZ"
-    name: "平安银行"
-    type: "stock"
-    allocate_ratio: 0.1
-    max_position: 0.2
-    enabled: true
-
   - code: "510300.SH"
     name: "沪深300ETF"
     type: "etf"
