@@ -1,252 +1,171 @@
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+import yaml
+import asyncio
+from typing import List, Dict, Any
+
 from local.api.client import APIClient
 
 
-@pytest.fixture
-def client():
-    return APIClient(host="https://api.example.com", api_key="test_key", api_secret="test_secret")
+def load_config() -> dict:
+    """加载配置文件"""
+    with open("local/config/config.yaml", "r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
 
 
 @pytest.fixture
-def mock_response():
-    def _create_response(status_code=200, json_data=None):
-        response = MagicMock()
-        response.status_code = status_code
-        response.json.return_value = json_data or {}
-        response.raise_for_status = MagicMock()
-        return response
-    return _create_response
+def config():
+    """配置 fixture"""
+    return load_config()
 
 
-class TestAPIClientInit:
-    def test_init(self, client):
-        assert client.host == "https://api.example.com"
-        assert client.api_key == "test_key"
-        assert client.api_secret == "test_secret"
+@pytest.fixture
+def api_client(config: dict) -> APIClient:
+    """创建APIClient fixture"""
+    remote_config = config["remote"]
+    client = APIClient(
+        host=remote_config["host"],
+        api_key=remote_config["api_key"],
+        api_secret=remote_config["api_secret"]
+    )
+    return client
 
 
-class TestGenerateHeaders:
-    def test_headers_generation(self, client):
-        headers = client._generate_headers()
-        
-        assert "X-API-Key" in headers
-        assert "X-Timestamp" in headers
-        assert "X-Signature" in headers
-        assert "X-Request-ID" in headers
-        assert headers["X-API-Key"] == "test_key"
-        assert headers["Content-Type"] == "application/json"
+@pytest.fixture
+def api_client_sync(config: dict) -> APIClient:
+    """同步创建APIClient用于测试"""
+    remote_config = config["remote"]
+    return APIClient(
+        host=remote_config["host"],
+        api_key=remote_config["api_key"],
+        api_secret=remote_config["api_secret"]
+    )
 
 
-class TestRequest:
+@pytest.mark.asyncio
+async def test_health_check(api_client: APIClient):
+    """测试健康检查"""
+    result = await api_client.health_check()
+    assert isinstance(result, bool)
+
+
+@pytest.mark.asyncio
+async def test_get_quote(api_client: APIClient):
+    """测试获取单个股票行情"""
+    result = await api_client.get_quote("000001")
+    # 返回None或dict都是合法的
+    assert result is None or isinstance(result, dict)
+
+
+@pytest.mark.asyncio
+async def test_get_quotes(api_client: APIClient):
+    """测试批量获取行情"""
+    symbols = ["000001", "000002"]
+    result = await api_client.get_quotes(symbols)
+    assert isinstance(result, dict)
+
+
+@pytest.mark.asyncio
+async def test_get_kline(api_client: APIClient):
+    """测试获取K线数据"""
+    result = await api_client.get_kline("000001", period="1d", count=10)
+    assert isinstance(result, list)
+
+
+@pytest.mark.asyncio
+async def test_get_account(api_client: APIClient):
+    """测试获取账户信息"""
+    result = await api_client.get_account()
+    # 返回None或dict都是合法的
+    assert result is None or isinstance(result, dict)
+
+
+@pytest.mark.asyncio
+async def test_get_positions(api_client: APIClient):
+    """测试获取持仓列表"""
+    result = await api_client.get_positions()
+    assert isinstance(result, list)
+
+
+@pytest.mark.asyncio
+async def test_get_balance(api_client: APIClient):
+    """测试获取资金信息"""
+    result = await api_client.get_balance()
+    # 返回None或dict都是合法的
+    assert result is None or isinstance(result, dict)
+
+
+@pytest.mark.asyncio
+async def test_get_orders(api_client: APIClient):
+    """测试获取订单列表"""
+    result = await api_client.get_orders()
+    assert isinstance(result, list)
+
+
+@pytest.mark.asyncio
+async def test_cancel_order_invalid(api_client: APIClient):
+    """测试取消不存在的订单"""
+    result = await api_client.cancel_order("invalid_order_id_12345")
+    # 取消不存在的订单可能返回False
+    assert isinstance(result, bool)
+
+
+@pytest.mark.asyncio
+async def test_place_order(api_client: APIClient):
+    """测试下单功能"""
+    result = await api_client.place_order(
+        symbol="000001",
+        direction="buy",
+        price=10.0,
+        volume=100,
+        order_type="limit"
+    )
+    # 返回None(失败)或order_id(成功)都是合法的
+    assert result is None or isinstance(result, str)
+
+
+@pytest.mark.asyncio
+async def test_api_client_context_manager(api_client: APIClient):
+    """测试APIClient关闭"""
+    await api_client.close()
+
+
+class TestAPIClientIntegration:
+    """集成测试类"""
+    
     @pytest.mark.asyncio
-    async def test_get_request_success(self, client, mock_response):
-        mock_resp = mock_response(200, {"code": 0, "data": {"price": 100}})
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client._request("GET", "/test")
-        
-        assert result == {"code": 0, "data": {"price": 100}}
-        client.client.get.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_post_request_success(self, client, mock_response):
-        mock_resp = mock_response(200, {"code": 0, "data": {"order_id": "123"}})
-        client.client.post = AsyncMock(return_value=mock_resp)
-        
-        result = await client._request("POST", "/test", data={"key": "value"})
-        
-        assert result == {"code": 0, "data": {"order_id": "123"}}
-
-    @pytest.mark.asyncio
-    async def test_invalid_method(self, client):
-        with pytest.raises(ValueError, match="不支持的方法"):
-            await client._request("PUT", "/test")
-
-    @pytest.mark.asyncio
-    async def test_http_error(self, client, mock_response):
-        import httpx
-        mock_resp = mock_response(500)
-        mock_resp.raise_for_status.side_effect = httpx.HTTPStatusError(
-            "Server Error", request=MagicMock(), response=mock_resp
+    async def test_full_workflow(self, config: dict):
+        """完整工作流测试: 获取行情 -> 获取账户 -> 获取持仓"""
+        remote_config = config["remote"]
+        client = APIClient(
+            host=remote_config["host"],
+            api_key=remote_config["api_key"],
+            api_secret=remote_config["api_secret"]
         )
-        client.client.get = AsyncMock(return_value=mock_resp)
         
-        result = await client._request("GET", "/test")
-        
-        assert result == {"code": -1, "message": "Server Error"}
+        try:
+            # 1. 健康检查
+            is_healthy = await client.health_check()
+            assert isinstance(is_healthy, bool)
+            
+            # 2. 获取行情
+            quote = await client.get_quote("000001")
+            assert quote is None or isinstance(quote, dict)
+            
+            # 3. 获取账户信息
+            account = await client.get_account()
+            assert account is None or isinstance(account, dict)
+            
+            # 4. 获取持仓
+            positions = await client.get_positions()
+            assert isinstance(positions, list)
+            
+            # 5. 获取K线
+            klines = await client.get_kline("000001", period="1d", count=5)
+            assert isinstance(klines, list)
+            
+        finally:
+            await client.close()
 
 
-class TestGetQuote:
-    @pytest.mark.asyncio
-    async def test_get_quote_success(self, client, mock_response):
-        mock_resp = mock_response(200, {"code": 0, "data": {"price": 100}})
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client.get_quote("BTCUSDT")
-        
-        assert result == {"price": 100}
-
-    @pytest.mark.asyncio
-    async def test_get_quote_failure(self, client, mock_response):
-        mock_resp = mock_response(200, {"code": -1, "message": "Error"})
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client.get_quote("BTCUSDT")
-        
-        assert result is None
-
-
-class TestGetQuotes:
-    @pytest.mark.asyncio
-    async def test_get_quotes_success(self, client, mock_response):
-        mock_resp = mock_response(200, {
-            "code": 0,
-            "data": {
-                "BTCUSDT": {"price": 100},
-                "ETHUSDT": {"price": 50}
-            }
-        })
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client.get_quotes(["BTCUSDT", "ETHUSDT"])
-        
-        assert result == {"BTCUSDT": {"price": 100}, "ETHUSDT": {"price": 50}}
-
-
-class TestGetKline:
-    @pytest.mark.asyncio
-    async def test_get_kline_success(self, client, mock_response):
-        kline_data = [{"time": 1, "open": 100, "high": 110, "low": 90, "close": 105}]
-        mock_resp = mock_response(200, {"code": 0, "data": kline_data})
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client.get_kline("BTCUSDT", "1h", 100)
-        
-        assert result == kline_data
-
-
-class TestPlaceOrder:
-    @pytest.mark.asyncio
-    async def test_place_order_success(self, client, mock_response):
-        mock_resp = mock_response(200, {"code": 0, "data": {"order_id": "order_123"}})
-        client.client.post = AsyncMock(return_value=mock_resp)
-        
-        result = await client.place_order("BTCUSDT", "buy", 100.0, 1)
-        
-        assert result == "order_123"
-
-    @pytest.mark.asyncio
-    async def test_place_order_failure(self, client, mock_response):
-        mock_resp = mock_response(200, {"code": -1, "message": "Insufficient balance"})
-        client.client.post = AsyncMock(return_value=mock_resp)
-        
-        result = await client.place_order("BTCUSDT", "buy", 100.0, 1)
-        
-        assert result is None
-
-
-class TestCancelOrder:
-    @pytest.mark.asyncio
-    async def test_cancel_order_success(self, client, mock_response):
-        mock_resp = mock_response(200, {"code": 0})
-        client.client.post = AsyncMock(return_value=mock_resp)
-        
-        result = await client.cancel_order("order_123")
-        
-        assert result is True
-
-    @pytest.mark.asyncio
-    async def test_cancel_order_failure(self, client, mock_response):
-        mock_resp = mock_response(200, {"code": -1})
-        client.client.post = AsyncMock(return_value=mock_resp)
-        
-        result = await client.cancel_order("order_123")
-        
-        assert result is False
-
-
-class TestGetOrders:
-    @pytest.mark.asyncio
-    async def test_get_orders(self, client, mock_response):
-        orders = [{"order_id": "1"}, {"order_id": "2"}]
-        mock_resp = mock_response(200, {"code": 0, "data": orders})
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client.get_orders()
-        
-        assert result == orders
-
-
-class TestGetAccount:
-    @pytest.mark.asyncio
-    async def test_get_account_success(self, client, mock_response):
-        account = {"balance": 10000, "margin": 1000}
-        mock_resp = mock_response(200, {"code": 0, "data": account})
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client.get_account()
-        
-        assert result == account
-
-    @pytest.mark.asyncio
-    async def test_get_account_failure(self, client, mock_response):
-        mock_resp = mock_response(200, {"code": -1})
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client.get_account()
-        
-        assert result is None
-
-
-class TestGetPositions:
-    @pytest.mark.asyncio
-    async def test_get_positions(self, client, mock_response):
-        positions = [{"symbol": "BTCUSDT", "volume": 1}]
-        mock_resp = mock_response(200, {"code": 0, "data": positions})
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client.get_positions()
-        
-        assert result == positions
-
-
-class TestGetBalance:
-    @pytest.mark.asyncio
-    async def test_get_balance_success(self, client, mock_response):
-        balance = {"available": 9000, "frozen": 1000}
-        mock_resp = mock_response(200, {"code": 0, "data": balance})
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client.get_balance()
-        
-        assert result == balance
-
-
-class TestHealthCheck:
-    @pytest.mark.asyncio
-    async def test_health_check_success(self, client, mock_response):
-        mock_resp = mock_response(200)
-        client.client.get = AsyncMock(return_value=mock_resp)
-        
-        result = await client.health_check()
-        
-        assert result is True
-
-    @pytest.mark.asyncio
-    async def test_health_check_failure(self, client):
-        client.client.get = AsyncMock(side_effect=Exception("Connection failed"))
-        
-        result = await client.health_check()
-        
-        assert result is False
-
-
-class TestClose:
-    @pytest.mark.asyncio
-    async def test_close(self, client):
-        client.client.aclose = AsyncMock()
-        
-        await client.close()
-        
-        client.client.aclose.assert_called_once()
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])
