@@ -67,7 +67,7 @@ async def test_get_quotes(api_client: APIClient):
 @pytest.mark.asyncio
 async def test_get_kline(api_client: APIClient):
     """测试获取K线数据"""
-    result = await api_client.get_kline("000001.SZ", period="1d", count=10)
+    result = await api_client.get_kline("000001", period="1d", count=10)
     assert isinstance(result, list)
 
 
