@@ -7,7 +7,8 @@ logger = logging.getLogger(__name__)
 
 class XtQuantWrapper:
     def __init__(self, account_id: str = "", mini_qmt_path: str = ""):
-        self.account_id = account_id
+        from xtquant.xttype import StockAccount
+        self.account_id = StockAccount(account_id)
         self.mini_qmt_path = mini_qmt_path
         self.xt = None
         self.xt_trader = None
@@ -22,7 +23,7 @@ class XtQuantWrapper:
             from xtquant import xtdata
             
             if self.mini_qmt_path:
-                self.xt_trader = XtQuantTrader(self.mini_qmt_path, self.account_id)
+                self.xt_trader = XtQuantTrader(self.mini_qmt_path, 123456)
                 self.xt_trader.connect()
             
             self.xt_quote = xtdata
@@ -101,10 +102,13 @@ class XtQuantWrapper:
         if not self._connected:
             return []
         try:
+            symbol = self._add_market_suffix(symbol)
+            # self.xt_quote.download_history_data(symbol, period=period, start_time="20240101")
             klines = self.xt_quote.get_market_data_ex(
                 field_list=[],
                 stock_list=[symbol],
                 period=period,
+                dividend_type="front",
                 count=count
             )
             result = []
@@ -117,7 +121,7 @@ class XtQuantWrapper:
                         "low": row.get("low", 0),
                         "close": row.get("close", 0),
                         "volume": row.get("volume", 0),
-                        "timestamp": int(ts.timestamp()),
+                        "timestamp": int(ts),
                     })
             return result
         except Exception as e:

@@ -8,7 +8,7 @@
             "module": "remote.main",
             "console": "integratedTerminal",
             "cwd": "${workspaceFolder}",
-            "justMyCode": true
+            "justMyCode": false
         }
     ]
 }
